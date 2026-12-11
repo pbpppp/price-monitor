@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.db
+*.db-shm
+*.db-wal
+logs/
+wwwroot/uploads/
+TestResults/
+coverage*.xml
+coverage*.json
+*.trx
