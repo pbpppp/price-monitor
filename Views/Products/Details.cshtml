@@ -1,0 +1,330 @@
+@model ProductDetailsViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = Model.Comparison.Product.Name;
+    var product = Model.Comparison.Product;
+    var comparison = Model.Comparison;
+    var allPoints = Model.Series.SelectMany(s => s.Points).ToList();
+
+    const double width = 860;
+    const double height = 280;
+    const double left = 82;
+    const double right = 46;
+    const double top = 18;
+    const double bottom = 42;
+    const double plotWidth = width - left - right;
+    const double plotHeight = height - top - bottom;
+
+    decimal paddedMin = 0;
+    decimal paddedMax = 0;
+    DateTime minTime = default;
+    DateTime maxTime = default;
+    double timeSpanSeconds = 0;
+
+    if (allPoints.Count > 0)
+    {
+        var rawMin = allPoints.Min(p => p.Price);
+        var rawMax = allPoints.Max(p => p.Price);
+        var diff = rawMax - rawMin;
+        var pad = diff == 0 ? Math.Max(1m, Math.Round(rawMax * 0.05m, 0)) : Math.Round(diff * 0.08m, 2);
+        paddedMin = Math.Max(0m, rawMin - pad);
+        paddedMax = rawMax + pad;
+        minTime = allPoints.Min(p => p.At);
+        maxTime = allPoints.Max(p => p.At);
+        timeSpanSeconds = (maxTime - minTime).TotalSeconds;
+    }
+
+    Func<DateTime, double> xOf = at => timeSpanSeconds <= 0
+        ? left + plotWidth / 2
+        : left + (at - minTime).TotalSeconds / timeSpanSeconds * plotWidth;
+
+    Func<decimal, double> yOf = price =>
+    {
+        var range = (double)(paddedMax - paddedMin);
+        if (range <= 0)
+        {
+            range = 1;
+        }
+
+        return top + plotHeight - (double)(price - paddedMin) / range * plotHeight;
+    };
+
+    string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    var yTicks = Enumerable.Range(0, 5)
+        .Select(i => paddedMin + (paddedMax - paddedMin) * i / 4m)
+        .ToArray();
+
+    var xTicks = timeSpanSeconds <= 0
+        ? new[] { minTime }
+        : Enumerable.Range(0, 5)
+            .Select(i => minTime.AddSeconds(timeSpanSeconds * i / 4.0))
+            .ToArray();
+
+    var linksByStore = product.Links.ToDictionary(l => l.StoreId, l => l.Url);
+    var checksByCode = Model.LatestChecks.ToDictionary(c => c.StoreCode);
+}
+
+<div class="breadcrumb-pm">
+    <a asp-controller="Products" asp-action="Index">Сравнение цен</a>
+    <span class="mx-1">/</span>
+    <span>@product.Name</span>
+</div>
+
+<div class="page-head">
+    <div class="product-hero">
+        @if (!string.IsNullOrWhiteSpace(product.ImagePath))
+        {
+            <img class="product-image-large" src="@product.ImagePath" alt="@product.Name" />
+        }
+        else
+        {
+            <span class="product-image-large product-thumb-placeholder">@(product.Name.Length > 0 ? product.Name.Substring(0, 1).ToUpper() : "•")</span>
+        }
+        <div>
+            <h1>@product.Name</h1>
+            @if (!string.IsNullOrWhiteSpace(product.Description))
+            {
+                <p class="lead-text">@product.Description</p>
+            }
+        </div>
+    </div>
+    <div class="head-actions">
+        <form asp-controller="Collection" asp-action="RunNow" method="post" asp-antiforgery="true" data-run-form="true">
+            <button type="submit" class="btn btn-primary px-3">Запустить сбор</button>
+        </form>
+        <a class="btn btn-outline-primary px-3" asp-controller="Products" asp-action="Edit" asp-route-id="@product.Id">Редактировать</a>
+        <form asp-controller="Products" asp-action="Delete" asp-route-id="@product.Id" method="post" asp-antiforgery="true"
+              data-confirm="Удалить товар «@product.Name»? История его цен также будет удалена.">
+            <button type="submit" class="btn btn-outline-danger">Удалить</button>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-6 col-xl-3">
+        <div class="pm-card summary-card">
+            <div class="summary-label">Минимальная цена сейчас</div>
+            @if (comparison.HasPrices)
+            {
+                <div class="summary-value value-green">@DisplayFormat.Price(comparison.MinPrice)</div>
+                <div class="summary-hint">@(string.Join(comparison.MinStoreNames.Count == 2 ? " и " : ", ", comparison.MinStoreNames))</div>
+            }
+            else
+            {
+                <div class="summary-value">—</div>
+                <div class="summary-hint">Запустите сбор цен</div>
+            }
+        </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+        <div class="pm-card summary-card">
+            <div class="summary-label">Минимум за всё время</div>
+            @if (Model.OverallMinimum is not null)
+            {
+                <div class="summary-value value-green">@DisplayFormat.Price(Model.OverallMinimum.Price)</div>
+                <div class="summary-hint">@string.Join(", ", Model.OverallMinimumStores) · @DisplayFormat.DateTime(Model.OverallMinimum.CollectedAt)</div>
+            }
+            else
+            {
+                <div class="summary-value">—</div>
+                <div class="summary-hint">Цены ещё не собирались</div>
+            }
+        </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+        <div class="pm-card summary-card">
+            <div class="summary-label">Последнее обновление</div>
+            <div class="summary-value">@DisplayFormat.DateTime(comparison.LastCollectedAt)</div>
+            <div class="summary-hint">@DisplayFormat.Plural(Model.History.Count, "измерение", "измерения", "измерений") в истории</div>
+        </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+        <div class="pm-card summary-card">
+            <div class="summary-label">Ссылки на магазины</div>
+            <div class="summary-value">@product.Links.Count</div>
+            <div class="summary-hint">Страницы товара в трёх интернет-магазинах</div>
+        </div>
+    </div>
+</div>
+
+<div class="pm-card mb-4">
+    <div class="card-header">Сравнение по магазинам</div>
+    <div class="table-responsive">
+        <table class="table table-pm">
+            <thead>
+                <tr>
+                    <th>Магазин</th>
+                    <th>Последняя цена</th>
+                    <th>Дата и время сбора</th>
+                    <th>Результат последней проверки</th>
+                    <th>Страница товара</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var cell in comparison.Cells)
+                {
+                    checksByCode.TryGetValue(cell.Store.Code, out var check);
+                    linksByStore.TryGetValue(cell.Store.Id, out var linkUrl);
+                    <tr>
+                        <td>
+                            <span class="store-head fw-semibold">
+                                <span class="store-dot" style="background:@StoreUrlRules.StoreColor(cell.Store.Code)"></span>
+                                @cell.Store.Name
+                            </span>
+                        </td>
+                        <td class="price-cell @(cell.IsMinimum ? "price-min" : "")">
+                            @if (cell.Price.HasValue)
+                            {
+                                <div class="price-main">@DisplayFormat.Price(cell.Price.Value)</div>
+                                @if (cell.IsMinimum)
+                                {
+                                    <div class="price-min-label">минимум</div>
+                                }
+                            }
+                            else
+                            {
+                                <span class="price-empty">нет данных</span>
+                            }
+                        </td>
+                        <td>@DisplayFormat.DateTime(cell.CollectedAt)</td>
+                        <td>
+                            @if (check is null || check.Status == "Нет данных")
+                            {
+                                <span class="badge text-bg-light border">Нет данных</span>
+                            }
+                            else if (check.Status == "OK")
+                            {
+                                <span class="badge text-bg-success">OK</span>
+                                <span class="text-muted small ms-1">@DisplayFormat.DateTime(check.CheckedAt)</span>
+                            }
+                            else
+                            {
+                                <span class="badge text-bg-danger">Ошибка</span>
+                                <div class="price-error-note">@check.ErrorMessage</div>
+                            }
+                        </td>
+                        <td>
+                            @if (!string.IsNullOrWhiteSpace(linkUrl))
+                            {
+                                <a href="@linkUrl" target="_blank" rel="noopener noreferrer">Открыть страницу ↗</a>
+                            }
+                            else
+                            {
+                                <span class="text-muted">Ссылка не указана</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="pm-card mb-4">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>Динамика цен</span>
+        <span class="text-muted fw-normal small">Цены за упаковку или лист, ₽</span>
+    </div>
+    <div class="card-body">
+        @if (allPoints.Count == 0)
+        {
+            <div class="chart-placeholder">Данных для графика пока нет — выполните сбор цен.</div>
+        }
+        else
+        {
+            <div class="chart-wrap">
+                <svg class="price-chart" viewBox="0 0 @F(width) @F(height)" role="img" aria-label="График изменения цен по магазинам">
+                    @foreach (var tick in yTicks)
+                    {
+                        var y = yOf(tick);
+                        <g>
+                            <line x1="@F(left)" y1="@F(y)" x2="@F(left + plotWidth)" y2="@F(y)" stroke="#e6ebf3" stroke-width="1"></line>
+                            <text x="@F(left - 10)" y="@F(y + 4)" text-anchor="end" font-size="11" fill="#667085">@(tick.ToString("N0", DisplayFormat.Russian)) ₽</text>
+                        </g>
+                    }
+                    @foreach (var tick in xTicks)
+                    {
+                        var x = xOf(tick);
+                        <g>
+                            <line x1="@F(x)" y1="@F(top + plotHeight)" x2="@F(x)" y2="@F(top + plotHeight + 5)" stroke="#98a2b3" stroke-width="1"></line>
+                            <text x="@F(x)" y="@F(top + plotHeight + 22)" text-anchor="middle" font-size="11" fill="#667085">@DisplayFormat.ShortDateTime(tick)</text>
+                        </g>
+                    }
+                    <line x1="@F(left)" y1="@F(top + plotHeight)" x2="@F(left + plotWidth)" y2="@F(top + plotHeight)" stroke="#cfd8e6" stroke-width="1.2" />
+
+                    @foreach (var series in Model.Series.Where(s => s.Points.Count > 0))
+                    {
+                        var color = StoreUrlRules.StoreColor(series.Store.Code);
+                        var points = string.Join(" ", series.Points.Select(p => $"{F(xOf(p.At))},{F(yOf(p.Price))}"));
+                        <polyline points="@points" fill="none" stroke="@color" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
+                        @foreach (var point in series.Points)
+                        {
+                            <circle cx="@F(xOf(point.At))" cy="@F(yOf(point.Price))" r="4.2" fill="@color" stroke="#ffffff" stroke-width="1.6">
+                                <title>@series.Store.Name: @DisplayFormat.Price(point.Price) — @DisplayFormat.DateTime(point.At)</title>
+                            </circle>
+                        }
+                    }
+                </svg>
+            </div>
+            <div class="chart-legend">
+                @foreach (var series in Model.Series)
+                {
+                    <span class="chart-legend-item">
+                        <span class="store-dot" style="background:@StoreUrlRules.StoreColor(series.Store.Code)"></span>
+                        @series.Store.Name <span class="text-muted">(@series.Points.Count)</span>
+                    </span>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<div class="pm-card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>История цен</span>
+        <span class="text-muted fw-normal small">Все сохранённые результаты сбора</span>
+    </div>
+    <div class="card-body">
+        @if (Model.History.Count == 0)
+        {
+            <div class="chart-placeholder">История пуста. Запустите сбор цен, чтобы появились первые записи.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-pm table-compact">
+                    <thead>
+                        <tr>
+                            <th>Дата и время</th>
+                            <th>Магазин</th>
+                            <th>Цена</th>
+                            <th>Запуск</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var record in Model.History)
+                        {
+                            <tr>
+                                <td class="run-duration">@DisplayFormat.DateTimeSeconds(record.CollectedAt)</td>
+                                <td>
+                                    <span class="store-head">
+                                        <span class="store-dot" style="background:@StoreUrlRules.StoreColor(record.Store.Code)"></span>
+                                        @record.Store.Name
+                                    </span>
+                                </td>
+                                <td class="fw-semibold">@DisplayFormat.Price(record.Price)</td>
+                                <td>
+                                    <a asp-controller="Collection" asp-action="Details" asp-route-id="@record.CollectionRunId" class="text-decoration-none">
+                                        <span class="badge @DisplayFormat.TriggerBadgeClass(record.CollectionRun.Trigger)">@DisplayFormat.Trigger(record.CollectionRun.Trigger)</span>
+                                    </a>
+                                    <span class="text-muted small ms-1">№@record.CollectionRunId</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

@@ -1,0 +1,235 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Сравнение цен";
+    var activeRun = Model.ActiveRun;
+    var activeProcessed = activeRun is null ? 0 : activeRun.SuccessCount + activeRun.ErrorCount;
+    var activeTotal = activeRun?.TotalCount ?? 0;
+    var activePercent = activeTotal > 0 ? Math.Min(100, (int)Math.Round(activeProcessed * 100.0 / activeTotal)) : 0;
+    var liveSignature = $"{activeRun?.Id}:{activeRun?.Status}:{activeRun?.SuccessCount}:{activeRun?.ErrorCount}:{activeRun?.TotalCount}:{Model.LastRun?.Id}:{Model.LastRun?.Status}:{Model.LastRun?.SuccessCount}:{Model.LastRun?.ErrorCount}:{Model.LastRun?.TotalCount}:{Model.TotalRuns}:{Model.TotalPriceRecords}";
+}
+
+<div data-live-region="dashboard"
+     data-live-active="@(activeRun is not null ? "true" : "false")"
+     data-signature="@liveSignature">
+
+    <div class="page-head">
+        <div>
+            <h1>Сравнение цен</h1>
+            <p class="lead-text">Актуальные цены на строительные материалы в трёх интернет-магазинах</p>
+        </div>
+        <div class="head-actions">
+            @if (activeRun is not null)
+            {
+                <a class="btn btn-primary px-3" asp-controller="Collection" asp-action="Details" asp-route-id="@activeRun.Id">
+                    Идёт сбор: @activeProcessed из @activeTotal
+                </a>
+            }
+            else
+            {
+                <form asp-controller="Collection" asp-action="RunNow" method="post" asp-antiforgery="true" data-run-form="true">
+                    <button type="submit" class="btn btn-primary px-3">Запустить сбор</button>
+                </form>
+            }
+            <a class="btn btn-outline-primary px-3" asp-controller="Products" asp-action="Create">Добавить товар</a>
+        </div>
+    </div>
+
+    @if (activeRun is not null)
+    {
+        <div class="pm-card progress-card mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div>
+                    <span class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></span>
+                    <strong>@(activeRun.Status == CollectionStatuses.Queued ? "Сбор цен поставлен в очередь" : "Идёт сбор цен")</strong>
+                    <span class="text-muted">— запуск №@activeRun.Id, @DisplayFormat.Trigger(activeRun.Trigger)</span>
+                </div>
+                <div class="fw-semibold">Проверено @activeProcessed из @activeTotal</div>
+            </div>
+            <div class="progress" style="height: 0.8rem;">
+                <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar"
+                     style="width:@(activePercent)%" aria-valuenow="@activePercent" aria-valuemin="0" aria-valuemax="100">@activePercent%</div>
+            </div>
+            <div class="small text-muted mt-2">
+                Прогресс обновляется автоматически, без перезагрузки страницы. Можно перейти в другие разделы — сбор продолжится в фоне.
+                <a asp-controller="Collection" asp-action="Details" asp-route-id="@activeRun.Id">Подробнее о запуске</a>
+            </div>
+        </div>
+    }
+
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="pm-card stat-card">
+                <div class="stat-label">Товаров в сравнении</div>
+                <div class="stat-value">@Model.Products.Count</div>
+                <div class="stat-hint">@DisplayFormat.Plural(Model.TotalPriceRecords, "измерение", "измерения", "измерений") в истории цен</div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="pm-card stat-card stat-violet">
+                <div class="stat-label">Интернет-магазинов</div>
+                <div class="stat-value">@Model.Stores.Count</div>
+                <div class="stat-hint">УралИнтерьер, Первый Стройцентр и ТСК-групп</div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="pm-card stat-card stat-green">
+                <div class="stat-label">Последний сбор</div>
+                @if (Model.LastRun is not null && DisplayFormat.IsActive(Model.LastRun.Status))
+                {
+                    <div class="stat-value">Идёт сбор…</div>
+                    <div class="stat-hint">
+                        <span class="badge @DisplayFormat.StatusBadgeClass(Model.LastRun.Status) me-1">@DisplayFormat.Status(Model.LastRun.Status)</span>
+                        Проверено @(Model.LastRun.SuccessCount + Model.LastRun.ErrorCount) из @Model.LastRun.TotalCount
+                    </div>
+                }
+                else if (Model.LastRun is not null)
+                {
+                    <div class="stat-value">@DisplayFormat.DateTime(Model.LastRun.StartedAt)</div>
+                    <div class="stat-hint">
+                        <span class="badge @DisplayFormat.StatusBadgeClass(Model.LastRun.Status) me-1">@DisplayFormat.Status(Model.LastRun.Status)</span>
+                        @DisplayFormat.Trigger(Model.LastRun.Trigger) · @Model.LastRun.SuccessCount из @Model.LastRun.TotalCount
+                    </div>
+                }
+                else
+                {
+                    <div class="stat-value">Ещё не было</div>
+                    <div class="stat-hint">Нажмите «Запустить сбор», чтобы получить актуальные цены</div>
+                }
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="pm-card stat-card stat-amber">
+                <div class="stat-label">Автосбор по расписанию</div>
+                @if (Model.Schedule.Enabled)
+                {
+                    <div class="stat-value">Каждые @DisplayFormat.Interval(Model.Schedule.IntervalMinutes)</div>
+                    <div class="stat-hint">Следующий запуск: @DisplayFormat.DateTime(Model.Schedule.NextRunAt)</div>
+                }
+                else
+                {
+                    <div class="stat-value">Выключен</div>
+                    <div class="stat-hint">Настроить периодичность можно в разделе <a asp-controller="Schedule" asp-action="Index">«Расписание»</a></div>
+                }
+            </div>
+        </div>
+    </div>
+
+    @if (Model.HasOnlyDemoData)
+    {
+        <div class="demo-note mb-3">
+            История за 11–16 декабря загружена как демонстрационная. Нажмите «Запустить сбор», чтобы получить реальные цены магазинов на текущий момент.
+        </div>
+    }
+
+    <div class="pm-card">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>Сравнение актуальных цен</span>
+            <span class="text-muted fw-normal small">Минимум рассчитывается по последним полученным ценам каждого магазина</span>
+        </div>
+
+        @if (Model.Products.Count == 0)
+        {
+            <div class="empty-state">
+                <div class="empty-icon">₽</div>
+                <h2>Пока нет товаров для сравнения</h2>
+                <p class="mb-3">Добавьте товар и укажите ссылки на его страницы в трёх магазинах.<br />После первого сбора здесь появится таблица сравнения цен и минимальная цена.</p>
+                <a class="btn btn-primary px-4" asp-controller="Products" asp-action="Create">Добавить первый товар</a>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-pm">
+                    <thead>
+                        <tr>
+                            <th>Товар</th>
+                            @foreach (var store in Model.Stores)
+                            {
+                                <th>
+                                    <span class="store-head">
+                                        <span class="store-dot" style="background:@StoreUrlRules.StoreColor(store.Code)"></span>
+                                        @store.Name
+                                    </span>
+                                </th>
+                            }
+                            <th>Минимальная цена</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.Products)
+                        {
+                            <tr>
+                                <td class="product-cell">
+                                    <div class="product-line">
+                                        @if (!string.IsNullOrWhiteSpace(item.Product.ImagePath))
+                                        {
+                                            <img class="product-thumb" src="@item.Product.ImagePath" alt="" loading="lazy" />
+                                        }
+                                        else
+                                        {
+                                            <span class="product-thumb product-thumb-placeholder">@(item.Product.Name.Length > 0 ? item.Product.Name.Substring(0, 1).ToUpper() : "•")</span>
+                                        }
+                                        <div class="product-line-body">
+                                            <a class="product-title-link" asp-controller="Products" asp-action="Details" asp-route-id="@item.Product.Id">@item.Product.Name</a>
+                                            @if (!string.IsNullOrWhiteSpace(item.Product.Description))
+                                            {
+                                                <div class="product-desc">@item.Product.Description</div>
+                                            }
+                                            <a class="product-meta-link" asp-controller="Products" asp-action="Details" asp-route-id="@item.Product.Id">История цен и ссылки →</a>
+                                        </div>
+                                    </div>
+                                </td>
+                                @foreach (var cell in item.Cells)
+                                {
+                                    <td class="price-cell @(cell.IsMinimum ? "price-min" : "")">
+                                        @if (cell.Price.HasValue)
+                                        {
+                                            <div class="price-main">@DisplayFormat.Price(cell.Price.Value)</div>
+                                            @if (cell.IsMinimum)
+                                            {
+                                                <div class="price-min-label">минимум</div>
+                                            }
+                                            <div class="price-date">@DisplayFormat.ShortDateTime(cell.CollectedAt)</div>
+                                        }
+                                        else
+                                        {
+                                            <span class="price-empty">нет данных</span>
+                                        }
+                                        @if (cell.HasError)
+                                        {
+                                            <div class="price-error-note" title="@cell.ErrorMessage">Ошибка последнего сбора</div>
+                                        }
+                                    </td>
+                                }
+                                <td class="min-column">
+                                    @if (item.HasPrices)
+                                    {
+                                        <a class="min-price-link" asp-controller="Products" asp-action="Details" asp-route-id="@item.Product.Id" title="Открыть карточку товара">
+                                            <div class="min-price-big">@DisplayFormat.Price(item.MinPrice)</div>
+                                            <div class="min-store-name">@(string.Join(item.MinStoreNames.Count == 2 ? " и " : ", ", item.MinStoreNames))</div>
+                                            @if (item.MinStoreNames.Count > 1)
+                                            {
+                                                <div class="price-date">цена совпала в нескольких магазинах</div>
+                                            }
+                                            <div class="price-date">Открыть карточку товара →</div>
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span class="price-empty">—</span>
+                                        <div class="price-date">запустите сбор цен</div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="px-3 py-3 border-top small text-muted">
+                Цены сравниваются за упаковку или лист. Для «Первого Стройцентра» цена за килограмм автоматически умножается на вес упаковки из названия товара
+                (например, «25 кг»); если магазин указывает цену за м², м³ или литр, пересчёт не выполняется — по такой ссылке будет ошибка в журнале.
+                Запусков сбора: @Model.TotalRuns. <a asp-controller="Collection" asp-action="Runs" class="ms-1">Открыть журнал сборов</a>
+            </div>
+        }
+    </div>
+</div>

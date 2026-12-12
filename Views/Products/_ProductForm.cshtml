@@ -1,0 +1,63 @@
+@model ProductFormViewModel
+
+<form asp-controller="Products" asp-action="@(Model.IsEdit ? "Edit" : "Create")" asp-route-id="@Model.Id" method="post" novalidate>
+    <div asp-validation-summary="All" class="alert alert-danger validation-summary-errors" role="alert"></div>
+
+    <div class="row g-4">
+        <div class="col-12 col-lg-7">
+            <div class="pm-card">
+                <div class="card-header">Основная информация</div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label"></label>
+                        <input asp-for="Name" class="form-control form-control-lg" autocomplete="off"
+                               placeholder="Например, Штукатурка гипсовая Knauf Rotband 30 кг" />
+                        <span asp-validation-for="Name" class="field-validation-error"></span>
+                    </div>
+                    <div class="mb-1">
+                        <label asp-for="Description" class="form-label"></label>
+                        <textarea asp-for="Description" class="form-control" rows="3" maxlength="1000"
+                                  placeholder="Краткое описание, характеристики или единица измерения (необязательно)"></textarea>
+                        <div class="form-hint">До 1000 символов. Описание показывается в таблице сравнения и в карточке товара.</div>
+                        <span asp-validation-for="Description" class="field-validation-error"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-5">
+            <div class="pm-card h-100">
+                <div class="card-header">Ссылки на страницы товара</div>
+                <div class="card-body">
+                    @for (var i = 0; i < Model.Links.Count; i++)
+                    {
+                        var link = Model.Links[i];
+                        <div class="store-link-block @(i == Model.Links.Count - 1 ? "" : "mb-3")">
+                            <input type="hidden" asp-for="Links[i].StoreId" />
+                            <label class="form-label" asp-for="Links[i].Url">
+                                <span class="store-dot" style="background:@StoreUrlRules.StoreColor(link.StoreCode)"></span>
+                                @link.StoreName
+                            </label>
+                            <input asp-for="Links[i].Url" class="form-control" placeholder="@link.ExampleUrl"
+                                   autocomplete="off" spellcheck="false" inputmode="url" />
+                            <div class="form-hint">Полная ссылка на страницу товара на сайте <strong>@link.AllowedHosts</strong>.</div>
+                            <span asp-validation-for="Links[i].Url" class="field-validation-error"></span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mt-4">
+        <button type="submit" class="btn btn-primary px-4">@(Model.IsEdit ? "Сохранить изменения" : "Добавить товар")</button>
+        @if (Model.IsEdit)
+        {
+            <a class="btn btn-outline-secondary px-3" asp-controller="Products" asp-action="Details" asp-route-id="@Model.Id">Отмена</a>
+        }
+        else
+        {
+            <a class="btn btn-outline-secondary px-3" asp-controller="Products" asp-action="Index">Отмена</a>
+        }
+    </div>
+</form>

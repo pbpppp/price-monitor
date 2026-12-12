@@ -1,0 +1,98 @@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var compareClass = controller == "Products" && action != "Create" ? "nav-link active" : "nav-link";
+    var addClass = controller == "Products" && action == "Create" ? "nav-link active" : "nav-link";
+    var runsClass = controller == "Collection" ? "nav-link active" : "nav-link";
+    var scheduleClass = controller == "Schedule" ? "nav-link active" : "nav-link";
+}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] — Монитор цен</title>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="app-body">
+    <header>
+        <nav class="navbar navbar-expand-lg navbar-dark app-navbar">
+            <div class="container">
+                <a class="navbar-brand d-flex align-items-center gap-2" asp-controller="Products" asp-action="Index">
+                    <span class="brand-mark">М</span>
+                    <span class="d-flex flex-column lh-1">
+                        <span class="brand-title">Монитор цен</span>
+                        <span class="brand-sub">стройматериалы</span>
+                    </span>
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                        aria-controls="mainNav" aria-expanded="false" aria-label="Переключить навигацию">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="mainNav">
+                    <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
+                        <li class="nav-item">
+                            <a class="@compareClass" asp-controller="Products" asp-action="Index">Сравнение цен</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="@addClass" asp-controller="Products" asp-action="Create">Добавить товар</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="@runsClass" asp-controller="Collection" asp-action="Runs">Журнал сборов</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="@scheduleClass" asp-controller="Schedule" asp-action="Index">Расписание</a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main role="main" class="container app-main pb-4">
+        @if (TempData["Success"] is string success)
+        {
+            <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+                @success
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+            </div>
+        }
+        @if (TempData["Warning"] is string warning)
+        {
+            <div class="alert alert-warning alert-dismissible fade show shadow-sm" role="alert">
+                @warning
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+            </div>
+        }
+        @if (TempData["Error"] is string error)
+        {
+            <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+                @error
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+            </div>
+        }
+        @if (TempData["Info"] is string info)
+        {
+            <div class="alert alert-info alert-dismissible fade show shadow-sm" role="alert">
+                @info
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+            </div>
+        }
+
+        @RenderBody()
+    </main>
+
+    <footer class="app-footer mt-auto py-3">
+        <div class="container d-flex flex-column flex-md-row justify-content-between gap-2 small">
+            <span>&copy; 2026 — Монитор цен</span>
+            <span>Сбор, хранение и сравнение цен на строительные материалы</span>
+        </div>
+    </footer>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
