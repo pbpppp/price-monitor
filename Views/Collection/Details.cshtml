@@ -1,0 +1,210 @@
+@model RunDetailsViewModel
+@{
+    ViewData["Title"] = $"Запуск №{Model.Run.Id}";
+    var run = Model.Run;
+    var isActive = DisplayFormat.IsActive(run.Status);
+    var processed = run.SuccessCount + run.ErrorCount;
+    var percent = run.TotalCount > 0
+        ? Math.Min(100, (int)Math.Round(processed * 100.0 / run.TotalCount))
+        : 0;
+    var duration = run.FinishedAt.HasValue
+        ? (run.FinishedAt.Value - run.StartedAt).TotalSeconds.ToString("0.0", DisplayFormat.Russian) + " с"
+        : "—";
+    var liveSignature = $"{run.Status}:{run.SuccessCount}:{run.ErrorCount}:{run.TotalCount}:{Model.Entries.Count}";
+}
+
+<div class="breadcrumb-pm">
+    <a asp-controller="Collection" asp-action="Runs">Журнал сборов</a>
+    <span class="mx-1">/</span>
+    <span>Запуск №@run.Id</span>
+</div>
+
+<div data-live-region="run"
+     data-live-active="@(isActive ? "true" : "false")"
+     data-signature="@liveSignature">
+
+    <div class="page-head">
+        <div>
+            <h1>Запуск №@run.Id</h1>
+            <p class="lead-text d-flex flex-wrap align-items-center gap-2 mt-1">
+                <span class="badge @DisplayFormat.TriggerBadgeClass(run.Trigger)">@DisplayFormat.Trigger(run.Trigger)</span>
+                <span class="badge @DisplayFormat.StatusBadgeClass(run.Status)">@DisplayFormat.Status(run.Status)</span>
+                <span>@DisplayFormat.DateTimeSeconds(run.StartedAt)</span>
+            </p>
+        </div>
+        <div class="head-actions">
+            @if (isActive)
+            {
+                <button type="button" class="btn btn-primary px-3" disabled>
+                    <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                    Идёт сбор…
+                </button>
+            }
+            else
+            {
+                <form asp-controller="Collection" asp-action="RunNow" method="post" asp-antiforgery="true" data-run-form="true">
+                    <button type="submit" class="btn btn-primary px-3">Запустить ещё раз</button>
+                </form>
+            }
+            <a class="btn btn-outline-primary px-3" asp-controller="Products" asp-action="Index">К сравнению</a>
+        </div>
+    </div>
+
+    @if (isActive)
+    {
+        <div class="pm-card progress-card mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div>
+                    <span class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></span>
+                    <strong>@(run.Status == CollectionStatuses.Queued ? "Сбор цен поставлен в очередь" : "Идёт сбор цен")</strong>
+                    <span class="text-muted">— @DisplayFormat.Trigger(run.Trigger)</span>
+                </div>
+                <div class="fw-semibold">Проверено @processed из @run.TotalCount</div>
+            </div>
+            <div class="progress" style="height: 0.8rem;">
+                <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar"
+                     style="width:@(percent)%" aria-valuenow="@percent" aria-valuemin="0" aria-valuemax="100">@percent%</div>
+            </div>
+            <div class="small text-muted mt-2">
+                Прогресс и список результатов обновляются автоматически, без перезагрузки страницы и без сброса прокрутки.
+                Можно перейти в другие разделы — сбор продолжится в фоне.
+            </div>
+        </div>
+    }
+
+    @if (run.Trigger == CollectionTriggers.Demo)
+    {
+        <div class="demo-note mb-3">
+            Это демонстрационный запуск: записи добавлены командой наполнения базы для истории за 11–16 декабря. Реальные цены магазинов появляются в запусках «Вручную» и «По расписанию».
+        </div>
+    }
+
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="pm-card summary-card">
+                <div class="summary-label">Начало сбора</div>
+                <div class="summary-value">@DisplayFormat.DateTime(run.StartedAt)</div>
+                <div class="summary-hint">@DisplayFormat.DateTimeSeconds(run.StartedAt)</div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="pm-card summary-card">
+                <div class="summary-label">Завершение</div>
+                <div class="summary-value">@DisplayFormat.DateTime(run.FinishedAt)</div>
+                <div class="summary-hint">Длительность: @duration</div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="pm-card summary-card">
+                <div class="summary-label">Проверено ссылок</div>
+                <div class="summary-value">@processed из @run.TotalCount</div>
+                <div class="summary-hint">Успешно: @run.SuccessCount · ошибок: @run.ErrorCount</div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="pm-card summary-card">
+                <div class="summary-label">Результат запуска</div>
+                <div class="summary-value">
+                    <span class="badge @DisplayFormat.StatusBadgeClass(run.Status) fs-6">@DisplayFormat.Status(run.Status)</span>
+                </div>
+                @if (isActive)
+                {
+                    <div class="summary-hint">Сбор ещё выполняется — результаты появляются по мере проверки ссылок</div>
+                }
+                else
+                {
+                    <div class="summary-hint">@(run.ErrorCount == 0 ? "Все ссылки обработаны без ошибок" : $"Ошибок при сборе: {run.ErrorCount}")</div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="pm-card">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>Результаты по ссылкам</span>
+            <span class="text-muted fw-normal small">
+                @DisplayFormat.Plural(Model.Entries.Count, "запись", "записи", "записей")
+            </span>
+        </div>
+        <div class="card-body">
+            @if (Model.Entries.Count == 0)
+            {
+                <div class="chart-placeholder">
+                    @(isActive
+                        ? "Пока нет завершённых проверок — первые результаты появятся здесь через несколько секунд."
+                        : "В этом запуске не было ссылок для проверки.")
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-pm table-compact">
+                        <thead>
+                            <tr>
+                                <th>Товар</th>
+                                <th>Магазин</th>
+                                <th>Цена</th>
+                                <th>Результат</th>
+                                <th>Время проверки</th>
+                                <th class="text-end">Длительность</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var entry in Model.Entries)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="product-line">
+                                            @if (!string.IsNullOrWhiteSpace(entry.Product?.ImagePath))
+                                            {
+                                                <img class="product-thumb product-thumb-sm" src="@entry.Product.ImagePath" alt="" loading="lazy" />
+                                            }
+                                            else
+                                            {
+                                                <span class="product-thumb product-thumb-sm product-thumb-placeholder">@(entry.ProductName.Length > 0 ? entry.ProductName.Substring(0, 1).ToUpper() : "•")</span>
+                                            }
+                                            <div class="product-line-body">
+                                                @if (entry.ProductId.HasValue)
+                                                {
+                                                    <a class="product-title-link" asp-controller="Products" asp-action="Details" asp-route-id="@entry.ProductId.Value">@entry.ProductName</a>
+                                                }
+                                                else
+                                                {
+                                                    <span class="fw-semibold">@entry.ProductName</span>
+                                                }
+                                                <div class="run-url">@entry.Url</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="store-head">
+                                            <span class="store-dot" style="background:@StoreUrlRules.StoreColor(entry.Store?.Code)"></span>
+                                            @entry.StoreName
+                                        </span>
+                                    </td>
+                                    <td class="fw-semibold" style="white-space: nowrap;">@(entry.Price.HasValue ? DisplayFormat.Price(entry.Price.Value) : "—")</td>
+                                    <td>
+                                        @if (entry.Status == "OK")
+                                        {
+                                            <span class="badge text-bg-success">OK</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge text-bg-danger">Ошибка</span>
+                                            @if (!string.IsNullOrWhiteSpace(entry.ErrorMessage))
+                                            {
+                                                <div class="error-cell cell-note">@entry.ErrorMessage</div>
+                                            }
+                                        }
+                                    </td>
+                                    <td class="run-duration" style="white-space: nowrap;">@DisplayFormat.DateTimeSeconds(entry.CheckedAt)</td>
+                                    <td class="text-end run-duration" style="white-space: nowrap;">@entry.DurationMs мс</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

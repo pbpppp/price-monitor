@@ -1,0 +1,104 @@
+@model RunsPageViewModel
+@{
+    ViewData["Title"] = "Журнал сборов";
+    string Duration(CollectionRun run) => run.FinishedAt.HasValue
+        ? (run.FinishedAt.Value - run.StartedAt).TotalSeconds.ToString("0.0", DisplayFormat.Russian) + " с"
+        : "—";
+    var hasDemo = Model.Runs.Any(r => r.Trigger == CollectionTriggers.Demo);
+    var activeRun = Model.Runs.FirstOrDefault(r => DisplayFormat.IsActive(r.Status));
+    var liveSignature = $"{Model.Runs.Count}:{activeRun?.Id}:{activeRun?.Status}:{activeRun?.SuccessCount}:{activeRun?.ErrorCount}:{activeRun?.TotalCount}";
+}
+
+<div data-live-region="runs"
+     data-live-active="@(activeRun is not null ? "true" : "false")"
+     data-signature="@liveSignature">
+
+<div class="page-head">
+    <div>
+        <h1>Журнал сборов</h1>
+        <p class="lead-text">История запусков сбора цен, результаты обработки ссылок и ошибки</p>
+    </div>
+    <div class="head-actions">
+        <form asp-controller="Collection" asp-action="RunNow" method="post" asp-antiforgery="true" data-run-form="true">
+            <button type="submit" class="btn btn-primary px-3">Запустить сбор</button>
+        </form>
+        <a class="btn btn-outline-primary px-3" asp-controller="Products" asp-action="Index">К сравнению</a>
+    </div>
+</div>
+
+@if (activeRun is not null)
+{
+    <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 shadow-sm" role="alert">
+        <span>
+            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+            <strong>Идёт сбор цен</strong> — запуск №@activeRun.Id, проверено @(activeRun.SuccessCount + activeRun.ErrorCount) из @activeRun.TotalCount.
+            Журнал обновляется автоматически, без перезагрузки страницы.
+        </span>
+        <a class="btn btn-sm btn-primary" asp-controller="Collection" asp-action="Details" asp-route-id="@activeRun.Id">Открыть запуск</a>
+    </div>
+}
+
+@if (hasDemo)
+{
+    <div class="demo-note mb-3">
+        Запуски с типом «Демо-данные» содержат заранее подготовленную историю цен за 11–16 декабря. Запуски «Вручную» и «По расписанию» выполняются по реальным страницам магазинов.
+    </div>
+}
+
+<div class="pm-card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>Все запуски</span>
+        <span class="text-muted fw-normal small">@DisplayFormat.Plural(Model.Runs.Count, "запуск", "запуска", "запусков")</span>
+    </div>
+
+    @if (Model.Runs.Count == 0)
+    {
+        <div class="empty-state">
+            <div class="empty-icon">≡</div>
+            <h2>Запусков ещё не было</h2>
+            <p class="mb-3">Добавьте товары и запустите сбор — результаты и ошибки по каждой ссылке появятся в этом журнале.</p>
+            <form asp-controller="Collection" asp-action="RunNow" method="post" asp-antiforgery="true" data-run-form="true" class="d-inline">
+                <button type="submit" class="btn btn-primary px-4">Запустить сбор</button>
+            </form>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-pm">
+                <thead>
+                    <tr>
+                        <th>№</th>
+                        <th>Дата и время начала</th>
+                        <th>Тип запуска</th>
+                        <th>Статус</th>
+                        <th class="text-end">Ссылок</th>
+                        <th class="text-end">Успешно</th>
+                        <th class="text-end">Ошибок</th>
+                        <th class="text-end">Длительность</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var run in Model.Runs)
+                    {
+                        <tr>
+                            <td class="fw-semibold">#@run.Id</td>
+                            <td class="run-duration">@DisplayFormat.DateTimeSeconds(run.StartedAt)</td>
+                            <td><span class="badge @DisplayFormat.TriggerBadgeClass(run.Trigger)">@DisplayFormat.Trigger(run.Trigger)</span></td>
+                            <td><span class="badge @DisplayFormat.StatusBadgeClass(run.Status)">@DisplayFormat.Status(run.Status)</span></td>
+                            <td class="text-end">@run.TotalCount</td>
+                            <td class="text-end text-success fw-semibold">@run.SuccessCount</td>
+                            <td class="text-end @(run.ErrorCount > 0 ? "text-danger fw-semibold" : "text-muted")">@run.ErrorCount</td>
+                            <td class="text-end run-duration">@Duration(run)</td>
+                            <td class="text-end">
+                                <a class="btn btn-sm btn-outline-primary" asp-controller="Collection" asp-action="Details" asp-route-id="@run.Id">Подробнее</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+</div>
