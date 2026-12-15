@@ -1,0 +1,149 @@
+@model SchedulePageViewModel
+@{
+    ViewData["Title"] = "Расписание сбора";
+    var formEnabled = ViewData["FormEnabled"] is bool postedEnabled ? postedEnabled : Model.Settings.Enabled;
+    var formInterval = ViewData["FormIntervalMinutes"] is int postedInterval ? postedInterval : Model.Settings.IntervalMinutes;
+}
+
+<div class="page-head">
+    <div>
+        <h1>Расписание сбора</h1>
+        <p class="lead-text">Автоматический сбор цен по расписанию и ручной запуск в любое время</p>
+    </div>
+    <div class="head-actions">
+        <form asp-controller="Collection" asp-action="RunNow" method="post" asp-antiforgery="true" data-run-form="true">
+            <button type="submit" class="btn btn-primary px-3">Запустить сбор вручную</button>
+        </form>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-12 col-lg-6">
+        <div class="pm-card h-100">
+            <div class="card-header">Параметры расписания</div>
+            <div class="card-body">
+                <form asp-controller="Schedule" asp-action="Save" method="post" asp-antiforgery="true">
+                    <div asp-validation-summary="All" class="alert alert-danger validation-summary-errors" role="alert"></div>
+
+                    <div class="form-check form-switch mb-4">
+                        <input class="form-check-input schedule-switch" type="checkbox" role="switch" id="enabled" name="enabled" value="true" checked="@formEnabled" />
+                        <input type="hidden" name="enabled" value="false" />
+                        <label class="form-check-label fw-semibold ms-2" for="enabled">Включить автоматический сбор цен</label>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="intervalMinutes">Интервал между запусками, минут</label>
+                        <input class="form-control" type="number" id="intervalMinutes" name="intervalMinutes"
+                               min="@ScheduleCalculator.MinIntervalMinutes" max="@ScheduleCalculator.MaxIntervalMinutes"
+                               step="1" value="@formInterval" />
+                        <div class="form-hint">
+                            От 1 до 10080 минут (7 дней). Например, 360 минут — каждые 6 часов, 1440 минут — раз в сутки.
+                        </div>
+                        @Html.ValidationMessage("IntervalMinutes", null, new { @class = "field-validation-error" })
+                    </div>
+
+                    <button type="submit" class="btn btn-primary px-4">Сохранить расписание</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <div class="pm-card h-100">
+            <div class="card-header">Текущее состояние</div>
+            <div class="card-body">
+                <dl class="row mb-0 gy-3">
+                    <dt class="col-6 col-sm-5 text-muted fw-normal">Автосбор</dt>
+                    <dd class="col-6 col-sm-7 mb-0">
+                        @if (Model.Settings.Enabled)
+                        {
+                            <span class="badge text-bg-success">Включён</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-secondary">Выключен</span>
+                        }
+                    </dd>
+
+                    <dt class="col-6 col-sm-5 text-muted fw-normal">Периодичность</dt>
+                    <dd class="col-6 col-sm-7 mb-0 fw-semibold">@(Model.Settings.Enabled ? "Каждые " + DisplayFormat.Interval(Model.Settings.IntervalMinutes) : "—")</dd>
+
+                    <dt class="col-6 col-sm-5 text-muted fw-normal">Следующий запуск</dt>
+                    <dd class="col-6 col-sm-7 mb-0 fw-semibold">@(Model.Settings.Enabled ? DisplayFormat.DateTime(Model.Settings.NextRunAt) : "—")</dd>
+
+                    <dt class="col-6 col-sm-5 text-muted fw-normal">Последний запуск по расписанию</dt>
+                    <dd class="col-6 col-sm-7 mb-0">@DisplayFormat.DateTime(Model.Settings.LastScheduledRunAt)</dd>
+
+                    <dt class="col-6 col-sm-5 text-muted fw-normal">Последний сбор</dt>
+                    <dd class="col-6 col-sm-7 mb-0">
+                        @if (Model.LastRun is not null)
+                        {
+                            <a asp-controller="Collection" asp-action="Details" asp-route-id="@Model.LastRun.Id" class="text-decoration-none">
+                                @DisplayFormat.DateTime(Model.LastRun.StartedAt)
+                            </a>
+                            <span class="badge @DisplayFormat.TriggerBadgeClass(Model.LastRun.Trigger) ms-1">@DisplayFormat.Trigger(Model.LastRun.Trigger)</span>
+                            <span class="badge @DisplayFormat.StatusBadgeClass(Model.LastRun.Status) ms-1">@DisplayFormat.Status(Model.LastRun.Status)</span>
+                        }
+                        else
+                        {
+                            <span>Сборов ещё не было</span>
+                        }
+                    </dd>
+                </dl>
+
+                <hr class="my-3" />
+                <p class="form-hint mb-0">
+                    Планировщик проверяет расписание каждые 10 секунд и запускает сбор в фоновом режиме.
+                    Если приложение было закрыто, пропущенный запуск выполнится после следующего открытия.
+                    Ручной запуск не изменяет расписание.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="pm-card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>Последние запуски по расписанию</span>
+        <a asp-controller="Collection" asp-action="Runs" class="fw-normal small text-decoration-none">Весь журнал сборов</a>
+    </div>
+    @if (Model.RecentScheduledRuns.Count == 0)
+    {
+        <div class="empty-state py-4">
+            <h3 class="mb-1">Автоматических запусков ещё не было</h3>
+            <p class="mb-0">Включите автосбор и сохраните расписание — результат появится здесь и в общем журнале.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-pm">
+                <thead>
+                    <tr>
+                        <th>№</th>
+                        <th>Дата и время</th>
+                        <th>Статус</th>
+                        <th class="text-end">Успешно</th>
+                        <th class="text-end">Ошибок</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var run in Model.RecentScheduledRuns)
+                    {
+                        <tr>
+                            <td class="fw-semibold">#@run.Id</td>
+                            <td class="run-duration">@DisplayFormat.DateTimeSeconds(run.StartedAt)</td>
+                            <td><span class="badge @DisplayFormat.StatusBadgeClass(run.Status)">@DisplayFormat.Status(run.Status)</span></td>
+                            <td class="text-end">@run.SuccessCount из @run.TotalCount</td>
+                            <td class="text-end @(run.ErrorCount > 0 ? "text-danger fw-semibold" : "text-muted")">@run.ErrorCount</td>
+                            <td class="text-end">
+                                <a class="btn btn-sm btn-outline-primary" asp-controller="Collection" asp-action="Details" asp-route-id="@run.Id">Подробнее</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
