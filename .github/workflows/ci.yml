@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore packages
+        run: dotnet restore PriceMonitor.sln
+
+      - name: Build
+        run: dotnet build PriceMonitor.sln --no-restore --configuration Release
+
+      - name: Run NUnit tests
+        run: dotnet test PriceMonitor.sln --no-build --configuration Release --verbosity normal

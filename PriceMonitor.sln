@@ -5,6 +5,10 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PriceMonitor", "PriceMonitor.csproj", "{C0E16B29-C44F-4B44-BEB2-9FBB6DE32C2B}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{FA282C6F-9468-47D0-9A3E-B82612E56DB5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PriceMonitor.Tests", "tests\PriceMonitor.Tests\PriceMonitor.Tests.csproj", "{E578BBE3-F66F-4BA8-A9A2-2C946942A7CF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -18,5 +22,12 @@ Global
 		{C0E16B29-C44F-4B44-BEB2-9FBB6DE32C2B}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{C0E16B29-C44F-4B44-BEB2-9FBB6DE32C2B}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{C0E16B29-C44F-4B44-BEB2-9FBB6DE32C2B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E578BBE3-F66F-4BA8-A9A2-2C946942A7CF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E578BBE3-F66F-4BA8-A9A2-2C946942A7CF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E578BBE3-F66F-4BA8-A9A2-2C946942A7CF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E578BBE3-F66F-4BA8-A9A2-2C946942A7CF}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{E578BBE3-F66F-4BA8-A9A2-2C946942A7CF} = {FA282C6F-9468-47D0-9A3E-B82612E56DB5}
 	EndGlobalSection
 EndGlobal
